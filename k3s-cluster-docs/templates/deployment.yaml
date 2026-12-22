@@ -38,6 +38,13 @@ spec:
             - name: http
               containerPort: {{ .Values.containerPort }}
               protocol: TCP
+          {{- if semverCompare ">=1.30-0" .Capabilities.KubeVersion.Version }}
+          # Keep nginx listening while the ingress controller removes this endpoint.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          {{- end }}
           startupProbe:
             httpGet:
               path: /healthz

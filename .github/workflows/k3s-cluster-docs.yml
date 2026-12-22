@@ -67,6 +67,7 @@ jobs:
             --set ingress.hosts[0].paths[0].pathType=Prefix \
             --set imagePullSecrets[0].name=ghcr-pull \
             > /tmp/ingress.yaml
+          helm template legacy ./k3s-cluster-docs --kube-version 1.25.0 > /tmp/legacy.yaml
           kubeconform -strict -summary -kubernetes-version 1.36.2 /tmp/default.yaml /tmp/ingress.yaml
       - name: Assert runtime contract
         run: |
@@ -79,6 +80,11 @@ jobs:
           grep --quiet 'kind: PodDisruptionBudget' /tmp/default.yaml
           grep --quiet 'minAvailable: 1' /tmp/default.yaml
           grep --quiet 'name: ghcr-pull' /tmp/ingress.yaml
+          grep -A2 'preStop:' /tmp/default.yaml | grep -q 'seconds: 5$'
+          if grep --quiet 'preStop:' /tmp/legacy.yaml; then
+            echo "Unexpected native sleep hook on Kubernetes 1.25"
+            exit 1
+          fi
 
   publish:
     name: Publish private K3s cluster docs chart
